@@ -1,6 +1,3 @@
-import numpy
-
-
 class PercentileFinder:
     # The n-th percentile is the value where n% of the data is below it and (100 - n) % is above it
 
