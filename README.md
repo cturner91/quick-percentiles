@@ -19,9 +19,9 @@ TxtSeeder().seed(n=10_000_000, transform=lambda x: random.random())
 
 # Calculate percentiles
 pf = PercentileFinder(accuracy=0.001)  # 0.001% accuracy (exact find is difficult, suffers from grad=0 problems)
-print(pf.method1(10))  # 0.09989540523839004
-print(pf.method1(25))  # 0.25000023196849797
-print(pf.method1(50))  # 0.5000242279676776
-print(pf.method1(75))  # 0.7499303281699448
-print(pf.method1(90))  # 0.8998592806241964
+print(pf.method1(10))  # 0.10000000181541295
+print(pf.method1(25))  # 0.24998130289265175
+print(pf.method1(50))  # 0.4999533053196679
+print(pf.method1(75))  # 0.7500237011713269
+print(pf.method1(90))  # 0.899833031083364
 ```
