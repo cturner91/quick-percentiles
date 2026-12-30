@@ -1,4 +1,5 @@
 import math
+import random
 from typing import Callable
 
 import numpy
@@ -27,6 +28,7 @@ class Seeder:
 
     def seed(self, n: int = 1_000_000, transform: Callable | None = None):
         numpy.random.seed(self.random_seed)
+        random.seed(self.random_seed)
         self._clear()
 
         # write in chunks of 10k at a time

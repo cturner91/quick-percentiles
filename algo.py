@@ -25,7 +25,11 @@ class PercentileFinder:
             raise ValueError("Percentile must be between 0 and 100")
 
         data_gen = self._file_data_generator()
-        value = next(data_gen)
+        try:
+            value = next(data_gen)
+        except StopIteration as exc:
+            raise ValueError("Dataset is empty") from exc
+
         self.max = value
         self.min = value
         self.sum = value
@@ -44,43 +48,76 @@ class PercentileFinder:
         # As a first pass, estimate that the data is uniformly distributed
         self.mean = self.sum / self.count
 
-        estimate = self.min + (self.max - self.min) * (percentile / 100)
-        results = []
-        allowable_error = int(self.accuracy / 100 * self.count)
-        allowable_count_range = (int(percentile / 100 * self.count - allowable_error), int(percentile / 100 * self.count + allowable_error) + 1)
+        if percentile < 0 or percentile > 100:
+            raise ValueError("Percentile must be between 0 and 100")
+        elif percentile == 0:
+            return self.min
+        elif percentile == 100:
+            return self.max
 
-        while True:
+        estimate = self.min + (self.max - self.min) * (percentile / 100)
+        allowable_error = int(self.accuracy / 100 * self.count)
+        target_count = percentile / 100 * self.count
+        allowable_count_range = (
+            int(target_count - allowable_error),
+            int(target_count + allowable_error) + 1,
+        )
+
+        # Track a low/high bracket in (value -> below_count) space.
+        # This gives us a stable interpolation target and avoids grad=0 stalls.
+        low_value = self.min
+        low_count = 0
+        high_value = self.max
+        high_count = self.count
+        best_estimate = estimate
+        best_distance = self.count
+
+        for _ in range(100):
             # now verify that the estimate is valid by iterating again and counting the numbers above/below the estimate
-            below_count, above_count = 0, 0
+            below_count = 0
             for value in self._file_data_generator():
                 if value < estimate:
                     below_count += 1
-                else:
-                    above_count += 1
 
-            estimated_percentile = below_count / self.count * 100
-            results.append((estimate, below_count, above_count, estimated_percentile))
-
-            for result in results:
-                print(result)
+            distance = abs(below_count - target_count)
+            if distance < best_distance:
+                best_distance = distance
+                best_estimate = estimate
 
             if allowable_count_range[0] <= below_count <= allowable_count_range[1]:
                 return estimate
 
             # Need to refine our estimate
-            if len(results) < 2:
-                # cannot interpolate from real results, take another guess (scaled by the first result)
-                estimate = self.min + percentile / estimated_percentile * (self.max - self.min) * (percentile / 100)
+            if below_count < allowable_count_range[0]:
+                if estimate >= low_value:
+                    low_value = estimate
+                    low_count = below_count
             else:
-                # fit based on all results so far using linear interpolation
-                # For whatever reason, fitting based on ALL results always seemed to plateau. Using final two makes it iteratively better?
-                if (results[-1][1] - results[-2][1]) == 0:
-                    grad = 0
-                else:
-                    grad = (results[-1][0] - results[-2][0]) / (results[-1][1] - results[-2][1])
+                if estimate <= high_value:
+                    high_value = estimate
+                    high_count = below_count
 
-                intercept = results[-1][0] - grad * results[-1][1]
-                estimate = grad * allowable_count_range[0] + intercept
+            if high_value <= low_value:
+                return best_estimate
+
+            # Interpolate within the bracket.
+            if high_count != low_count:
+                next_estimate = low_value + (target_count - low_count) * (
+                    (high_value - low_value) / (high_count - low_count)
+                )
+            else:
+                next_estimate = (low_value + high_value) / 2
+
+            # Keep estimate inside bracket and force movement if interpolation stalls.
+            next_estimate = min(high_value, max(low_value, next_estimate))
+            if next_estimate == estimate:
+                next_estimate = (low_value + high_value) / 2
+                if next_estimate == estimate:
+                    return best_estimate
+
+            estimate = next_estimate
+
+        return best_estimate
 
 
 if __name__ == "__main__":
